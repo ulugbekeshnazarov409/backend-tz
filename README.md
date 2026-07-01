@@ -4,6 +4,7 @@ Backend service that accepts content-approval requests before publication and re
 
 - **Stack:** NestJS 11 (TypeScript 6) · PostgreSQL 16 · TypeORM 1.0 (migrations) · Jest 30 · Swagger
 - **Design notes:** see [DESIGN.md](./DESIGN.md)
+- **Engineering, security & roadmap:** see [ROADMAP.md](./ROADMAP.md)
 
 ## Для проверяющего — быстрый запуск / For reviewer
 
