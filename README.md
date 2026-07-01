@@ -151,3 +151,54 @@ npm run migration:generate -- src/database/migrations/<Name>   # after entity ch
 | `npm run lint` | eslint + prettier |
 | `npm test` | unit tests |
 | `npm run test:e2e` | e2e tests (needs Postgres) |
+
+## Соответствие ТЗ (spec conformance)
+
+Каждое требование задания и где оно реализовано.
+
+### Эндпоинты
+| ТЗ | Реализация |
+|----|-----------|
+| `GET /health`, `GET /ready` | `src/health/health.controller.ts` |
+| `POST /api/v1/workspaces/{workspace_id}/approval-requests` | `ApprovalController.create` |
+| `GET .../approval-requests` | `ApprovalController.list` |
+| `GET .../approval-requests/{request_id}` | `ApprovalController.getOne` |
+| `POST .../{request_id}/approve` \| `/reject` \| `/cancel` | `ApprovalController.approve/reject/cancel` |
+
+### Контракты
+| ТЗ | Реализация |
+|----|-----------|
+| create: `sourceType, sourceId, title, description?, reviewerUserIds` | `dto/create-approval-request.dto.ts` |
+| approve `{comment}` / reject `{reason}` / cancel `{reason}` | `dto/decision.dto.ts` |
+| `sourceType`: publication / scenario / edit / external | `enums.ts` (`SourceType`) |
+
+### Auth и права
+| ТЗ | Реализация |
+|----|-----------|
+| auth-заглушка: workspace + user + список действий | `X-Auth-Context` (base64 JSON), `auth.guard.ts` |
+| `approval:read` → чтение | `@RequiredScopes(READ)` на list/get |
+| `approval:create` → создание | `@RequiredScopes(CREATE)` на create |
+| `approval:decide` → approve/reject | `@RequiredScopes(DECIDE)` на approve/reject |
+| `approval:cancel` → cancel | `@RequiredScopes(CANCEL)` на cancel |
+
+### Ограничения
+| ТЗ | Реализация |
+|----|-----------|
+| изоляция данных workspace | guard (URL `workspace_id` == контекст) + фильтр по `workspace_id` в каждом запросе; чужой id → 404 |
+| повтор запроса без дублей | заголовок `Idempotency-Key` + партиальный unique `(workspace_id, idempotency_key)`; повтор → исходная запись |
+| нет перехода между финальными состояниями | `FINAL_STATUSES` + `pessimistic_write` lock в транзакции → 409 |
+| след «кто и что изменил» | `audit_logs`, одна запись на изменение, в той же транзакции |
+| готовность к событиям | `outbox_events` (transactional outbox), событие в одной транзакции с изменением |
+| нет секретов в ответах/логах/событиях | whitelist-DTO + `forbidNonWhitelisted`, response-mapper, `common/redaction.ts` |
+
+### Технические требования
+| ТЗ | Реализация |
+|----|-----------|
+| PostgreSQL / SQLite | PostgreSQL 16 (docker-compose) |
+| миграции | TypeORM migrations (`src/database/migrations/`) |
+| Dockerfile + docker-compose.yml | оба присутствуют (multi-stage, non-root, healthcheck) |
+| автоматические тесты | Jest: 9 unit + 13 e2e |
+| README + короткий DESIGN.md | этот файл + [DESIGN.md](./DESIGN.md) |
+
+> Стек — NestJS (ТЗ явно допускает «другой backend stack, если его легко запустить локально»).
+> Swagger (`/docs`), CI, request-id, Docker-hardening — дополнения сверх минимума ТЗ, требований не нарушают.
