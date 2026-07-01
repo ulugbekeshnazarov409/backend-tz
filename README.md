@@ -175,6 +175,44 @@ npm run migration:generate -- src/database/migrations/<Name>   # after entity ch
 | `npm test` | unit tests |
 | `npm run test:e2e` | e2e tests (needs Postgres) |
 
+## Troubleshooting / Частые проблемы
+
+Короткий разбор сообщений, которые можно увидеть, и что они значат.
+
+### `WARN [OutboxRelayService] outbox_events not found — run "npm run migration:run"`
+**Не ошибка, а подсказка.** Сервер запущен, но в БД ещё нет таблиц (миграции не
+применены). Фоновый relay-воркер не нашёл таблицу `outbox_events` и **один раз**
+предупредил, после чего молчит. Приложение при этом работает.
+**Что делать:** примените миграции — в другом терминале:
+```bash
+npm run migration:run
+```
+Или перезапустите через `npm run dev` (он сам поднимает БД и применяет миграции).
+
+### `500` / `relation "approval_requests" does not exist` при вызове API
+Та же причина — таблиц нет. Выполните `npm run migration:run` один раз.
+Причина возникает, только если запускать сервер через `npm run start:dev` в обход
+`npm run dev` (последний применяет миграции автоматически).
+
+### e2e падают: `database "approval_test" does not exist`
+e2e используют **отдельную** тестовую БД. Создайте её один раз и укажите имя:
+```bash
+docker compose exec db createdb -U approval approval_test
+TEST_DB_NAME=approval_test npm run test:e2e
+```
+
+### `port is already allocated` (3000 или 5432)
+Порт занят другим процессом/контейнером.
+- Postgres 5432: остановите старый контейнер — `npm run db:down` (или `docker ps` → `docker stop <id>`).
+- App 3000: запустите на другом порту — `PORT=3001 npm run start:dev`.
+
+### `Cannot connect to the Docker daemon`
+Docker не запущен. Запустите Docker Desktop / `sudo systemctl start docker`, затем повторите.
+
+### `relation ... already exists` при `migration:run`
+Миграция уже применена (таблицы на месте) — ничего делать не нужно. Чтобы начать
+с чистой БД: `docker compose down -v` (удаляет данные) → `npm run db:up` → `npm run migration:run`.
+
 ## Соответствие ТЗ (spec conformance)
 
 Каждое требование задания и где оно реализовано.
