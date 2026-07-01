@@ -228,6 +228,21 @@ smoke (`/health`, `/ready`, `/docs`=200, create→pending) ✅ · `docker build`
   `deleteOutDir` (nest-cli) и приводил к неполному `dist/` (эмитился только
   `main.js`). Теперь `dist/` собирается полностью — важно и для Docker, и для CI.
 
+## 7d. Outbox relay (доставка событий)
+
+Реализован фоновый воркер, который превращает «event-ready» в «события доставляются»:
+- `src/outbox/outbox-relay.service.ts` — по расписанию (`@Interval`) вычитывает
+  неопубликованные события через `FOR UPDATE SKIP LOCKED` (безопасно для нескольких
+  инстансов — без двойной публикации), публикует и проставляет `published_at`.
+- `src/outbox/event-publisher.ts` — интерфейс `EventPublisher` + токен + локальная
+  реализация `LoggingEventPublisher` (логирует только id+тип, без payload). Замена на
+  Kafka/Rabbit/SNS — это смена одного провайдера.
+- `ScheduleModule.forRoot()` подключён только в `AppModule` → под e2e интервал спит,
+  тест вызывает `drainOnce()` детерминированно.
+- Настройки в `.env`: `OUTBOX_RELAY_ENABLED`, `OUTBOX_POLL_INTERVAL_MS`, `OUTBOX_BATCH_SIZE`.
+- Проверки: e2e-тест `drainOnce` (2 события → published), живой smoke (relay сам
+  проставил `published_at` по интервалу). Итого **e2e 14/14**.
+
 ## 8. Что осталось / возможные улучшения
 
 - **Relay/воркер для outbox** — публикация событий в брокер (Kafka/RabbitMQ) и простановка `published_at`. Намеренно оставлено на этап интеграции.
@@ -253,4 +268,5 @@ smoke (`/health`, `/ready`, `/docs`=200, create→pending) ✅ · `docker build`
 - **01.07.2026** — Dev-поток и Swagger: `dotenv` для чтения `.env` на хосте; скрипты `db:up`/`db:down`/`dev`; подключён `@nestjs/swagger@^8`, UI на `/docs` со схемой `auth-context` и декораторами на контроллере/DTO. Проверки: build/lint чисто, юнит 9/9, e2e 12/12, `/docs` → 200. Обновлён README.
 - **01.07.2026** — Апгрейд всего стека до последних версий: NestJS 11, TypeScript 6, TypeORM 1.0, `@nestjs/swagger` 11, Jest 30, ESLint 10 (flat-config). Правки в `tsconfig.json` (rootDir/strictPropertyInitialization/types), `.eslintrc.js` → `eslint.config.mjs`. Всё пересобрано и проверено (build/lint/9-юнит/12-e2e/migration/docker/`/docs`).
 - **01.07.2026** — Финализация: CI (GitHub Actions с Postgres), graceful shutdown, request-id middleware, доп. e2e-ассерты на audit/outbox (e2e 13/13), LICENSE (MIT). Фикс сборки: убран `incremental` (конфликт с `deleteOutDir`). Инициализирован локальный git-репозиторий с первым коммитом (без push).
+- **02.07.2026** — Добавлены `ROADMAP.md` (сильные стороны, threat-model, фазовый roadmap) и quick-start для проверяющего в README. Реализован **outbox relay** (P0 из roadmap): фоновый воркер с `FOR UPDATE SKIP LOCKED`, pluggable `EventPublisher`, `@nestjs/schedule`. e2e 14/14.
 ```

@@ -71,8 +71,9 @@ Effort: **S** ≈ hours, **M** ≈ 1–2 days, **L** ≈ 3+ days.
 
 ### P0 — completes the current design
 
-**Outbox relay/publisher** (M) — the outbox table is written but nothing drains it.
-A background worker turns "event-ready" into "events actually delivered":
+**Outbox relay/publisher** (M) — ✅ **SHIPPED** (`src/outbox/outbox-relay.service.ts`,
+`event-publisher.ts`). A scheduled worker drains the outbox and publishes events,
+turning "event-ready" into "events actually delivered":
 
 ```ts
 // A poller (or Postgres LISTEN/NOTIFY, or Debezium CDC) drains the outbox.

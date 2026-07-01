@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { createTestApp } from './test-app.factory';
+import { OutboxRelayService } from '../src/outbox/outbox-relay.service';
 
 const authHeader = (
   workspaceId: string,
@@ -250,5 +251,36 @@ describe('Approval requests (e2e)', () => {
       .set('X-Auth-Context', auth)
       .send({})
       .expect(400);
+  });
+
+  it('outbox relay drains unpublished events (drainOnce)', async () => {
+    const relay = app.get(OutboxRelayService);
+    const ds = app.get(DataSource);
+
+    const created = await http()
+      .post(base)
+      .set('X-Auth-Context', auth)
+      .send(samplePayload)
+      .expect(201);
+    const id = created.body.id;
+    await http()
+      .post(`${base}/${id}/approve`)
+      .set('X-Auth-Context', auth)
+      .send({ comment: 'Approved' })
+      .expect(200);
+
+    const unpublished = async (): Promise<number> => {
+      const r = await ds.query(
+        `SELECT count(*)::int AS c FROM outbox_events
+           WHERE aggregate_id = $1 AND published_at IS NULL`,
+        [id],
+      );
+      return r[0].c;
+    };
+
+    expect(await unpublished()).toBe(2); // created + approved
+    const published = await relay.drainOnce();
+    expect(published).toBeGreaterThanOrEqual(2);
+    expect(await unpublished()).toBe(0); // all marked published
   });
 });

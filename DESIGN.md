@@ -135,9 +135,10 @@ Two independent layers:
 
 ## Known trade-offs / omissions
 
-- **No outbox relay is shipped.** Events accumulate in the table; a poller/CDC
-  worker is intentionally left for the integration phase (task says "ready for",
-  not "integrated with").
+- **Outbox relay is shipped** (`src/outbox/outbox-relay.service.ts`): a scheduled
+  poller drains unpublished events with `FOR UPDATE SKIP LOCKED` and hands them to a
+  pluggable `EventPublisher` (local impl just logs id+type). A real broker
+  (Kafka/Rabbit/SNS) is a one-provider swap; consumers dedupe on event id.
 - **No list cursor pagination.** `limit`/`offset` is adequate at expected volume;
   a keyset cursor would be the scale-up.
 - **Decision endpoints aren't keyed by `Idempotency-Key`.** They rely on the
