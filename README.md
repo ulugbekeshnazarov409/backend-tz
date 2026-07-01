@@ -5,6 +5,29 @@ Backend service that accepts content-approval requests before publication and re
 - **Stack:** NestJS 11 (TypeScript 6) · PostgreSQL 16 · TypeORM 1.0 (migrations) · Jest 30 · Swagger
 - **Design notes:** see [DESIGN.md](./DESIGN.md)
 
+## Для проверяющего — быстрый запуск / For reviewer
+
+Распаковали zip? Два способа.
+
+**Способ 1 (проще всего — нужен только Docker):**
+```bash
+docker compose up --build
+```
+Миграции применяются автоматически. Сервис на `http://localhost:3000`, Swagger UI — `http://localhost:3000/docs`. Ни Node, ни ручных миграций не требуется.
+
+**Способ 2 (dev на хосте — нужны Node 22+ и Docker):**
+```bash
+npm install
+npm run db:up            # поднять Postgres в Docker
+npm run migration:run    # ОДИН РАЗ — создаёт таблицы (иначе будет "relation does not exist")
+npm run start:dev        # или: npm run dev
+```
+
+Тесты: `npm test` (юнит, без БД) и, при поднятой БД, `TEST_DB_NAME=approval_test npm run test:e2e`.
+
+> `.env` создавать необязательно — дефолты совпадают с docker-compose.
+> `node_modules/` и `dist/` в zip не входят (ставятся `npm install` / `npm run build`).
+
 ## Quick start (Docker)
 
 ```bash
