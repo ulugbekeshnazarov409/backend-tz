@@ -18,12 +18,15 @@
     "migration:generate": "npm run typeorm -- migration:generate",
     "migration:run": "npm run typeorm -- migration:run",
     "migration:revert": "npm run typeorm -- migration:revert",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
-    "dev": "npm run db:up && npm run start:dev"
+    "dev": "npm run db:up && npm run migration:run && npm run start:dev"
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "multer": "^2.2.0"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.27",

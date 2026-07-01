@@ -19,10 +19,10 @@ docker compose up --build
 **Способ 2 (dev на хосте — нужны Node 22+ и Docker):**
 ```bash
 npm install
-npm run db:up            # поднять Postgres в Docker
-npm run migration:run    # ОДИН РАЗ — создаёт таблицы (иначе будет "relation does not exist")
-npm run start:dev        # или: npm run dev
+npm run dev   # поднимает Postgres (ждёт healthy) + applies migrations + watch-режим
 ```
+`npm run dev` самодостаточен. Если запускаете сервер отдельно через `npm run start:dev`,
+сначала один раз выполните `npm run migration:run` (иначе таблиц не будет).
 
 Тесты: `npm test` (юнит, без БД) и, при поднятой БД, `TEST_DB_NAME=approval_test npm run test:e2e`.
 
@@ -47,19 +47,18 @@ curl localhost:3000/ready    # DB-backed readiness
 
 ## Local development (backend on host, Postgres in Docker)
 
-One command — brings up Postgres and starts the backend in watch mode:
+One command — brings up Postgres (waits until healthy), applies migrations, and
+starts the backend in watch mode:
 
 ```bash
 npm install
-cp .env.example .env    # defaults already match the compose DB
-npm run dev             # = docker compose up -d db && nest start --watch
+cp .env.example .env    # optional; defaults already match the compose DB
+npm run dev             # = db up --wait  +  migration:run  +  nest start --watch
 ```
 
-First time only, apply migrations (the host backend does not auto-migrate):
-
-```bash
-npm run migration:run
-```
+Running the server on its own (`npm run start:dev`) skips migrations — run
+`npm run migration:run` once first, otherwise the outbox relay logs a one-time
+warning that the tables are missing.
 
 Helper scripts: `npm run db:up` / `npm run db:down`. `.env` is loaded via `dotenv`,
 so it is authoritative for both the app and the `migration:*` CLI on the host.

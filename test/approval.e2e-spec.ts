@@ -279,8 +279,17 @@ describe('Approval requests (e2e)', () => {
     };
 
     expect(await unpublished()).toBe(2); // created + approved
-    const published = await relay.drainOnce();
-    expect(published).toBeGreaterThanOrEqual(2);
-    expect(await unpublished()).toBe(0); // all marked published
+
+    // Drain until empty so the assertion is robust regardless of how many other
+    // events the suite left in the outbox (batch size is bounded).
+    let total = 0;
+    let n: number;
+    do {
+      n = await relay.drainOnce();
+      total += n;
+    } while (n > 0);
+
+    expect(total).toBeGreaterThanOrEqual(2);
+    expect(await unpublished()).toBe(0); // this aggregate's events published
   });
 });

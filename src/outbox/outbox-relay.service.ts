@@ -35,6 +35,7 @@ interface OutboxRow {
 export class OutboxRelayService {
   private readonly logger = new Logger(OutboxRelayService.name);
   private running = false;
+  private schemaWarned = false;
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -48,9 +49,24 @@ export class OutboxRelayService {
     try {
       const n = await this.drainOnce();
       if (n > 0) this.logger.debug(`relayed ${n} event(s)`);
+      this.schemaWarned = false;
     } catch (err) {
       // Never throw out of a scheduler tick; failed rows stay unpublished and
       // are retried on the next tick.
+      const code =
+        (err as { code?: string; driverError?: { code?: string } })?.code ??
+        (err as { driverError?: { code?: string } })?.driverError?.code;
+      if (code === '42P01') {
+        // Table missing (migrations not applied yet) — warn once, then stay
+        // quiet instead of spamming an error every tick.
+        if (!this.schemaWarned) {
+          this.schemaWarned = true;
+          this.logger.warn(
+            'outbox_events not found — run "npm run migration:run". Relay idle until then.',
+          );
+        }
+        return;
+      }
       this.logger.error(
         `relay tick failed: ${err instanceof Error ? err.message : String(err)}`,
       );
